@@ -1,8 +1,7 @@
-
-
 name: Build VectorCraft APK
 
-# Build automatically when code is pushed to main, or manually from Actions.
+# Build automatically when code is pushed to main,
+# or manually from the GitHub Actions tab.
 on:
   push:
     branches: [main]
@@ -56,10 +55,6 @@ jobs:
       # Updated Android SDK setup
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
-          packages: platform-tools
 
       - name: Install trunk
         run: |
@@ -77,6 +72,7 @@ jobs:
         working-directory: ${{ env.PROJECT }}
         run: |
           set -e
+
           pnpm exec expo prebuild --platform android --no-install
 
           (cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g")
@@ -105,3 +101,5 @@ jobs:
           name: VectorCraft-APK
           path: ${{ env.PROJECT }}/VectorCraft-Mobile.apk
           if-no-files-found: error
+          
+
