@@ -62,6 +62,13 @@ jobs:
         working-directory: ${{ env.PROJECT }}
         run: bash vectorcraft-web/build.sh "$RUNNER_TEMP/vectorcraft-src"
 
+      - name: Accept Android SDK licences (no typing on the build machine)
+        run: |
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -n1)
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          yes | "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+
       - name: "2/3 Install the app's packages"
         working-directory: ${{ env.PROJECT }}
         run: pnpm install --frozen-lockfile
