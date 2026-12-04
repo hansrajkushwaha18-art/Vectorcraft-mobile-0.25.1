@@ -1,3 +1,5 @@
+
+
 name: Build VectorCraft APK
 
 # Build automatically when code is pushed to main,
@@ -16,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find the project
+      - name: Find the project (a .zip in the repository is unpacked)
         run: |
           set -e
           if [ -f package.json ]; then
@@ -31,6 +33,7 @@ jobs:
           V=$(tr -d '[:space:]' < "$P/vectorcraft-web/VERSION")
           echo "PROJECT=$P" >> "$GITHUB_ENV"
           echo "VC_VERSION=$V" >> "$GITHUB_ENV"
+          # An app id and name of their own per version.
           echo "VC_ANDROID_PACKAGE=space.manus.vectorcraft.v${V//./}" >> "$GITHUB_ENV"
           echo "VC_APP_NAME=VectorCraft $V" >> "$GITHUB_ENV"
           echo "Project folder: $P (VectorCraft $V)"
@@ -56,7 +59,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install trunk
+      - name: Install trunk (build.sh compiles it itself if this download fails)
         run: |
           curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz | sudo tar -xz -C /usr/local/bin trunk || echo "trunk binary not fetched"
 
@@ -81,6 +84,7 @@ jobs:
           echo "built: $APK"
 
           if [[ "$APK" == *unsigned* ]]; then
+            # An unsigned APK can't be installed: sign it with a throwaway key.
             keytool -genkeypair -keystore ci.keystore -storepass android -keypass android -alias key \
               -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=VectorCraft Mobile"
 
@@ -101,5 +105,3 @@ jobs:
           name: VectorCraft-APK
           path: ${{ env.PROJECT }}/VectorCraft-Mobile.apk
           if-no-files-found: error
-          
-
