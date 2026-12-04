@@ -1,8 +1,8 @@
+
+
 name: Build VectorCraft APK
 
-# It starts by itself when this file is added (or anything is pushed), and by hand too:
-# Actions tab -> "Build VectorCraft APK" -> Run workflow.
-# Works with the whole project in the repository, or with just the project .zip in the repository root.
+# Build automatically when code is pushed to main, or manually from Actions.
 on:
   push:
     branches: [main]
@@ -13,10 +13,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find the project (a .zip in the repository is unpacked)
+      - name: Find the project
         run: |
           set -e
           if [ -f package.json ]; then
@@ -27,10 +28,10 @@ jobs:
             unzip -q "$Z" -d "$RUNNER_TEMP/proj"
             P=$(dirname "$(find "$RUNNER_TEMP/proj" -maxdepth 2 -name package.json | head -n1)")
           fi
+
           V=$(tr -d '[:space:]' < "$P/vectorcraft-web/VERSION")
           echo "PROJECT=$P" >> "$GITHUB_ENV"
           echo "VC_VERSION=$V" >> "$GITHUB_ENV"
-          # An app id and name of their own per version, so each build installs beside the older VectorCraft apps.
           echo "VC_ANDROID_PACKAGE=space.manus.vectorcraft.v${V//./}" >> "$GITHUB_ENV"
           echo "VC_APP_NAME=VectorCraft $V" >> "$GITHUB_ENV"
           echo "Project folder: $P (VectorCraft $V)"
@@ -52,9 +53,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      # Updated Android SDK setup
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools
 
-      - name: Install trunk (build.sh compiles it itself if this download fails)
+      - name: Install trunk
         run: |
           curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz | sudo tar -xz -C /usr/local/bin trunk || echo "trunk binary not fetched"
 
@@ -71,20 +78,26 @@ jobs:
         run: |
           set -e
           pnpm exec expo prebuild --platform android --no-install
+
           (cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g")
+
           APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n1)
           echo "built: $APK"
+
           if [[ "$APK" == *unsigned* ]]; then
-            # An unsigned APK can't be installed: sign it with a throwaway key.
             keytool -genkeypair -keystore ci.keystore -storepass android -keypass android -alias key \
               -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=VectorCraft Mobile"
+
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+
             "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+
             "$BT/apksigner" sign --ks ci.keystore --ks-pass pass:android --key-pass pass:android \
               --out VectorCraft-Mobile.apk aligned.apk
           else
             cp "$APK" VectorCraft-Mobile.apk
           fi
+
           ls -l VectorCraft-Mobile.apk
 
       - uses: actions/upload-artifact@v4
